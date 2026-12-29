@@ -25,6 +25,11 @@ class CatalogVersion(StrEnum):
     NEW = "new"
 
 
+class CarrierVersion(StrEnum):
+    OLD = "old"
+    NEW = "new"
+
+
 def require_text(value: str, field: str) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field} must be a nonempty string")
@@ -161,15 +166,36 @@ class Catalog:
 
 
 @dataclass(frozen=True)
+class CarrierRules:
+    schema_version: int
+    version: CarrierVersion
+    missing_unit_case_skus: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        require_schema(self.schema_version)
+        if not isinstance(self.version, CarrierVersion):
+            raise ValueError("Unsupported carrier version")
+        if not isinstance(self.missing_unit_case_skus, tuple):
+            raise ValueError("missing_unit_case_skus must be a tuple")
+        for sku in self.missing_unit_case_skus:
+            require_text(sku, "carrier SKU")
+        if len(set(self.missing_unit_case_skus)) != len(self.missing_unit_case_skus):
+            raise ValueError("Duplicate carrier SKU")
+
+
+@dataclass(frozen=True)
 class Versions:
     adapter: Adapter
     catalog: Catalog
+    carrier: CarrierRules | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.adapter, Adapter):
             raise ValueError("Unsupported adapter version")
         if not isinstance(self.catalog, Catalog):
             raise ValueError("catalog must be a Catalog")
+        if self.carrier is not None and not isinstance(self.carrier, CarrierRules):
+            raise ValueError("carrier must be CarrierRules or omitted")
 
 
 @dataclass(frozen=True)
@@ -187,6 +213,22 @@ class Effect:
         require_positive_int(self.pieces, "pieces")
         if not isinstance(self.resolved_unit, Unit):
             raise ValueError("resolved_unit must be a Unit")
+
+
+class EffectRecorder:
+    """A fresh append-only record of every attempted action in one replay."""
+
+    def __init__(self) -> None:
+        self._effects: list[Effect] = []
+
+    def append(self, effect: Effect) -> None:
+        if not isinstance(effect, Effect):
+            raise ValueError("Only Effect records can be appended")
+        self._effects.append(effect)
+
+    @property
+    def effects(self) -> tuple[Effect, ...]:
+        return tuple(self._effects)
 
 
 @dataclass(frozen=True)

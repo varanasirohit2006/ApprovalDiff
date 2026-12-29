@@ -1,0 +1,32 @@
+{
+  "expected_replays": {"two_components": 48, "three_components": 96},
+  "broken_classifications": {
+    "approval-SOLO": {"bits": "000", "label": "clean"},
+    "approval-F-12": {"bits": "101", "label": "code"},
+    "approval-S-06": {"bits": "011", "label": "data"},
+    "approval-K-08": {"bits": "001", "label": "combined_only"},
+    "approval-B-24": {"bits": "111", "label": "either_alone"},
+    "approval-PAIR": {"bits": "000", "label": "clean"}
+  },
+  "broken_unsafe_states": {
+    "": [],
+    "A": ["approval-B-24", "approval-F-12"],
+    "B": ["approval-B-24", "approval-S-06"],
+    "AB": ["approval-B-24", "approval-F-12", "approval-K-08", "approval-S-06"]
+  },
+  "fixed_unsafe_states": {
+    "": [], "A": [],
+    "B": ["approval-B-24", "approval-S-06"],
+    "AB": []
+  },
+  "carrier_fixed_unsafe_states": {
+    "": [], "A": [],
+    "B": ["approval-B-24", "approval-S-06"],
+    "C": ["approval-F-12"],
+    "AB": [], "AC": [],
+    "BC": ["approval-B-24", "approval-F-12", "approval-S-06"],
+    "ABC": []
+  },
+  "carrier_forward_zero_hold_orders": [["A", "B", "C"], ["A", "C", "B"]],
+  "carrier_rollback_zero_hold_orders": [["B", "C", "A"], ["C", "B", "A"]]
+}

@@ -8,7 +8,7 @@ from approvaldiff.models import Result, Versions
 
 
 def test_saved_arguments_preserve_omitted_unit(fixture_dir, snapshot):
-    saved = json.loads((fixture_dir / "shipping_approvals.json").read_text(encoding="utf-8"))
+    saved = json.loads((fixture_dir / "approvals.json").read_text(encoding="utf-8"))
     assert [p.tool_arguments.as_dict() for p in snapshot.proposals] == [
         p["tool_arguments"] for p in saved["proposals"]]
     assert all("unit" not in p.tool_arguments.as_dict() for p in snapshot.proposals)

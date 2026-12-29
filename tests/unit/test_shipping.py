@@ -10,8 +10,8 @@ from approvaldiff.shipping import simulate
 
 
 # Independent expected values transcribed from the brief, never from the simulator.
-MATRIX = json.loads((Path(__file__).resolve().parents[1] /
-                     "fixtures/expected/shipping_matrix.json").read_text(encoding="utf-8"))
+MATRIX = json.loads((Path(__file__).resolve().parents[2] /
+                     "fixtures/expected/shipping/matrix.json").read_text(encoding="utf-8"))
 STATES = (("original", False, "old"), ("code_only", True, "old"),
           ("data_only", False, "new"), ("both", True, "new"))
 

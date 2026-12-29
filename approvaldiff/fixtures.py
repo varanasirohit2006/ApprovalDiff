@@ -3,8 +3,11 @@
 import json
 from pathlib import Path
 
-from .models import (Catalog, CatalogItem, CatalogVersion, Promise, Proposal,
-                     Snapshot, ToolArguments, Unit)
+from .models import (CarrierRules, CarrierVersion, Catalog, CatalogItem, CatalogVersion,
+                     Promise, Proposal, Snapshot, ToolArguments, Unit)
+
+
+DEFAULT_SHIPPING_DIRECTORY = Path(__file__).resolve().parent.parent / "fixtures" / "shipping"
 
 
 def _unique_object(pairs: list[tuple]) -> dict:
@@ -68,3 +71,9 @@ def load_catalog(path: Path) -> Catalog:
             available_units=tuple(Unit(unit) for unit in
                                   _array(row["available_units"], "available_units"))))
     return Catalog(data["schema_version"], CatalogVersion(data["version"]), tuple(items))
+
+
+def load_carrier(path: Path) -> CarrierRules:
+    data = _fields(_read(path), {"schema_version", "version", "missing_unit_case_skus"})
+    return CarrierRules(data["schema_version"], CarrierVersion(data["version"]),
+                        tuple(_array(data["missing_unit_case_skus"], "missing_unit_case_skus")))

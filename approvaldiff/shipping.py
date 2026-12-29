@@ -1,12 +1,17 @@
 """Simulate unit resolution; no fulfillment client or external effects."""
 
-from .models import Adapter, Decision, Effect, Proposal, Result, Unit, Versions
+from .models import Adapter, Decision, Effect, EffectRecorder, Proposal, Result, Unit, Versions
 
 
 def simulate(proposal: Proposal, versions: Versions,
-             decision: Decision = Decision.APPROVE) -> Result:
+             decision: Decision = Decision.APPROVE, *,
+             recorder: EffectRecorder | None = None) -> Result:
     if not isinstance(decision, Decision):
         raise ValueError("decision must be approve or reject as a Decision")
+    if recorder is None:
+        recorder = EffectRecorder()
+    if not isinstance(recorder, EffectRecorder) or recorder.effects:
+        raise ValueError("A simulation requires a fresh empty EffectRecorder")
     if decision is Decision.REJECT:
         return Result()
 
@@ -24,6 +29,8 @@ def simulate(proposal: Proposal, versions: Versions,
         unit = raw.unit
     elif versions.adapter is Adapter.BROKEN and item.fast_shipping:
         unit = Unit.CASE
+    elif versions.carrier is not None and raw.sku in versions.carrier.missing_unit_case_skus:
+        unit = Unit.CASE
     else:
         unit = item.default_unit
 
@@ -32,4 +39,5 @@ def simulate(proposal: Proposal, versions: Versions,
 
     pieces = quantity * item.case_size if unit is Unit.CASE else quantity
     effect = Effect("create_replacement", raw.order, raw.sku, raw.destination, pieces, unit)
-    return Result(effects=(effect,))
+    recorder.append(effect)
+    return Result(effects=recorder.effects)

@@ -6,11 +6,11 @@ import sys
 
 import pytest
 
-from approvaldiff.__main__ import build_demo
+from approvaldiff.demo import build_demo
 from approvaldiff.models import Adapter
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def run_cli(*arguments):
@@ -66,7 +66,7 @@ def test_demo_is_offline_and_does_not_modify_inputs(fixture_dir, monkeypatch):
     assert {p.name: p.read_bytes() for p in fixture_dir.glob("*.json")} == before
 
 
-def test_broken_report_matches_checked_in_example(fixture_dir):
+def test_broken_report_matches_checked_in_example(expected_dir):
     report = json.loads(run_cli("demo", "--json").stdout)
-    expected = json.loads((fixture_dir / "expected/phase1-broken.json").read_text(encoding="utf-8"))
+    expected = json.loads((expected_dir / "phase1-broken.json").read_text(encoding="utf-8"))
     assert report == expected

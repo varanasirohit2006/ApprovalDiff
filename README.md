@@ -2,7 +2,7 @@
 
 ApprovalDiff checks whether a pending human approval still means the same thing after code or data changes. Phase 1 reproduces the shipping example: identical saved arguments approve one filter, but a broken adapter resolves the quantity to a case of twelve.
 
-**Status: Phases 0 and 1 implemented.** The project currently provides an offline simulator, a basic promise comparator, synthetic fixtures, and a demonstration CLI. Phase 2 adds complete replay manifests and release decisions; Phases 3 and 4 add the rollout planner.
+**Status: Phases 0-2 implemented.** The project provides offline simulation, exact replay coverage checks, promise comparisons, and release preflight decisions for a selected order. Phases 3 and 4 add the planner that minimizes the number of distinct held requests.
 
 ## Run locally
 
@@ -12,6 +12,8 @@ Run these PowerShell commands from the repository root. The workspace already ha
 .\.venv\Scripts\python.exe -m approvaldiff demo
 .\.venv\Scripts\python.exe -m approvaldiff demo --candidate fixed
 .\.venv\Scripts\python.exe -m approvaldiff demo --json
+.\.venv\Scripts\python.exe -m approvaldiff scan --candidate fixed --order A,B --gate
+.\.venv\Scripts\python.exe -m approvaldiff scan --candidate fixed --with-carrier --order A,C,B --gate
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
@@ -44,15 +46,44 @@ All four states use the same saved arguments. The fixed adapter requests the rev
 
 Every rejection produces no action. Missing SKUs and unavailable units hold an approved request with a reason and no effects. Invalid inputs raise an error rather than becoming holds.
 
-`demo` returns exit **0** when the demonstration completes, including the intentionally broken example. Invalid invocation or input returns **2**. This command does not make a release decision. The `scan`, `plan`, and `--gate` interfaces belong to later phases.
+`demo` returns exit **0** when the demonstration completes, including the intentionally broken example. Invalid invocation or input returns **2**. Use `scan --gate` for a release preflight decision.
+
+## Phase 2 replay and release checks
+
+Every two-component scan runs 6 requests across 4 version states and both decisions, producing exactly **48** results per candidate. Adding the carrier runs all 8 states for **96** results. A is the adapter, B is the catalog, and C is the independent carrier rule. New C interprets a missing unit as a case for F-12; fixed A explicitly requests pieces.
+
+```powershell
+.\.venv\Scripts\python.exe -m approvaldiff scan --candidate broken --gate --output reports/broken.json
+.\.venv\Scripts\python.exe -m approvaldiff scan --candidate fixed --order B,A --gate --output reports/catalog-first.json
+.\.venv\Scripts\python.exe -m approvaldiff scan --candidate fixed --order A,B --gate --output reports/adapter-first.json
+.\.venv\Scripts\python.exe -m approvaldiff scan --candidate fixed --direction rollback --order B,A --gate
+```
+
+| Case | Expected result with `--gate` |
+| --- | --- |
+| Broken candidate | Exit 1: unsafe final state, no rollout route |
+| Fixed B,A | Exit 1: hold B-24 and S-06; recommend A,B without changing the selected-order verdict |
+| Fixed A,B | Exit 0: complete evidence, clean endpoints, and zero intermediate holds |
+| Fixed rollback B,A | Exit 0: restore catalog before old adapter |
+| Missing, corrupt, duplicate, conflicting, or stale evidence | Exit 2: error, no rollout route |
+
+All scans save their full JSON evidence atomically under `reports/` by default. Use `--output` for a specific filename and `--json` to print the same report. A failed report write returns exit 2. Reports cannot overwrite the shipping input directory. Running `scan` without `--gate` is inspection mode: a completed scan exits 0 while retaining its pass/block verdict in the report; errors still exit 2.
+
+Each run binds the snapshot, schema, candidate, catalogs, and optional carriers to its manifest. Replays use fresh copies and append-only action recorders. Exact result keys and their multiplicity must match the manifest; equal counts alone are insufficient. Exceptions preserve any recorded attempted actions and block the run. Unknown inputs are errors, while known missing SKUs or units are business holds.
+
+The report retains field differences and reasons, classifies A/B failure patterns, lists all unsafe state IDs, and records the selected path, newly held IDs, and their distinct union. It searches for a zero-hold route to suggest a safe order. If every route needs holds, the default alphabetical route is labelled as an evaluation; a minimum-cost recommendation comes in Phase 3.
+
+The gate is an offline preflight for the exact selected order. See [operator handoff](docs/OPERATOR_HANDOFF.md) for snapshot pinning, request isolation, worker drain, propagation checks, rollback, and rechecks.
 
 ## Structure
 
 ```text
-approvaldiff/            Frozen records, JSON loading, simulator, comparator, CLI
-fixtures/               Synthetic approvals and both catalog versions
-fixtures/expected/      Independent expected matrix and a sample JSON report
-tests/                  Regression, negative-input, isolation, and CLI tests
+approvaldiff/            Models, simulation, comparison, replay, release policy, reports, CLI
+fixtures/shipping/      Synthetic approvals, catalogs and carrier versions
+fixtures/expected/shipping/  Independent matrices, contracts and sample evidence
+tests/unit/             Focused validation and pure function tests
+tests/integration/      Replay reconciliation and release behavior
+tests/cli/              Commands, JSON output and exit codes
 docs/                   All four original documents plus review and progress
 reports/                Generated evidence, ignored by Git
 tmp/                    Temporary files and pytest scratch data, ignored by Git
@@ -60,10 +91,10 @@ tmp/                    Temporary files and pytest scratch data, ignored by Git
 
 The simulator produces immutable effect records in memory. The comparator checks action count, action type, order, SKU, destination, and piece count against the saved promise. It never looks up catalog data. Tuples keep in-memory evidence immutable; JSON represents them as arrays.
 
-The expected quantities are transcribed independently in [shipping_matrix.json](fixtures/expected/shipping_matrix.json). A complete example of the observed demonstration is saved in [phase1-broken.json](fixtures/expected/phase1-broken.json). The application never reads either expected file.
+The expected quantities are transcribed independently in [matrix.json](fixtures/expected/shipping/matrix.json). A complete Phase 1 example is saved in [phase1-broken.json](fixtures/expected/shipping/phase1-broken.json), and Phase 2 expectations are in [phase2-contract.json](fixtures/expected/shipping/phase2-contract.json). Application code never reads expected fixtures. Follow the [fixed structure](docs/STRUCTURE.md) and repository [agent conventions](AGENTS.md) as later phases add modules.
 
 ## Documents and scope
 
 Read the [plan review](docs/PLAN_REVIEW.md), [implementation status](docs/IMPLEMENTATION_STATUS.md), and [original implementation plan](docs/APPROVALDIFF_PLAN.md). The original problem statement and both PDFs are in `docs/` with their supplied filenames and contents preserved.
 
-The supplied brief refers to a starter ZIP that was absent from the workspace. This implementation was written from the supplied requirements and tables. Real LangGraph checkpoints, exhaustive and exact planning, renewals, containers, CI, AWS, and performance measurements remain future work in the phase order of the implementation plan.
+The supplied brief refers to a starter ZIP that was absent from the workspace. This implementation was written from the supplied requirements and tables. Real LangGraph checkpoints, exhaustive and exact minimum-hold planning, renewals, containers, CI, AWS, and performance measurements remain future work in the phase order of the implementation plan.
