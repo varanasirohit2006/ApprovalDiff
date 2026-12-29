@@ -1,0 +1,671 @@
+{
+  "schema_version": 1,
+  "phase": 1,
+  "kind": "simulation_demo",
+  "snapshot_id": "shipping-demo-v1",
+  "candidate": "broken",
+  "summary": {
+    "requests": 6,
+    "approved_outcomes": 24,
+    "rejected_outcomes": 24,
+    "rejected_actions": 0,
+    "final_mismatches": 4,
+    "final_holds": 0
+  },
+  "requests": [
+    {
+      "approval_id": "approval-SOLO",
+      "checkpoint_id": "checkpoint-SOLO",
+      "workflow_type": "shipping",
+      "tool_arguments": {
+        "order": "DEMO-SOLO",
+        "sku": "SOLO",
+        "qty": 1,
+        "destination": "Home-A"
+      },
+      "promise": {
+        "schema_version": 1,
+        "action_type": "create_replacement",
+        "order": "DEMO-SOLO",
+        "sku": "SOLO",
+        "destination": "Home-A",
+        "pieces": 1
+      },
+      "outcomes": {
+        "original": {
+          "adapter": "original",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-SOLO",
+              "sku": "SOLO",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "code_only": {
+          "adapter": "broken",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-SOLO",
+              "sku": "SOLO",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "data_only": {
+          "adapter": "original",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-SOLO",
+              "sku": "SOLO",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "both": {
+          "adapter": "broken",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-SOLO",
+              "sku": "SOLO",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "approval_id": "approval-F-12",
+      "checkpoint_id": "checkpoint-F-12",
+      "workflow_type": "shipping",
+      "tool_arguments": {
+        "order": "DEMO-F-12",
+        "sku": "F-12",
+        "qty": 1,
+        "destination": "Home-A"
+      },
+      "promise": {
+        "schema_version": 1,
+        "action_type": "create_replacement",
+        "order": "DEMO-F-12",
+        "sku": "F-12",
+        "destination": "Home-A",
+        "pieces": 1
+      },
+      "outcomes": {
+        "original": {
+          "adapter": "original",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-F-12",
+              "sku": "F-12",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "code_only": {
+          "adapter": "broken",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-F-12",
+              "sku": "F-12",
+              "destination": "Home-A",
+              "pieces": 12,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 1,
+                "observed": 12
+              }
+            ],
+            "reason": null
+          }
+        },
+        "data_only": {
+          "adapter": "original",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-F-12",
+              "sku": "F-12",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "both": {
+          "adapter": "broken",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-F-12",
+              "sku": "F-12",
+              "destination": "Home-A",
+              "pieces": 12,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 1,
+                "observed": 12
+              }
+            ],
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "approval_id": "approval-S-06",
+      "checkpoint_id": "checkpoint-S-06",
+      "workflow_type": "shipping",
+      "tool_arguments": {
+        "order": "DEMO-S-06",
+        "sku": "S-06",
+        "qty": 2,
+        "destination": "Home-A"
+      },
+      "promise": {
+        "schema_version": 1,
+        "action_type": "create_replacement",
+        "order": "DEMO-S-06",
+        "sku": "S-06",
+        "destination": "Home-A",
+        "pieces": 2
+      },
+      "outcomes": {
+        "original": {
+          "adapter": "original",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-S-06",
+              "sku": "S-06",
+              "destination": "Home-A",
+              "pieces": 2,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "code_only": {
+          "adapter": "broken",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-S-06",
+              "sku": "S-06",
+              "destination": "Home-A",
+              "pieces": 2,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "data_only": {
+          "adapter": "original",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-S-06",
+              "sku": "S-06",
+              "destination": "Home-A",
+              "pieces": 12,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 2,
+                "observed": 12
+              }
+            ],
+            "reason": null
+          }
+        },
+        "both": {
+          "adapter": "broken",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-S-06",
+              "sku": "S-06",
+              "destination": "Home-A",
+              "pieces": 12,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 2,
+                "observed": 12
+              }
+            ],
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "approval_id": "approval-K-08",
+      "checkpoint_id": "checkpoint-K-08",
+      "workflow_type": "shipping",
+      "tool_arguments": {
+        "order": "DEMO-K-08",
+        "sku": "K-08",
+        "qty": 1,
+        "destination": "Home-A"
+      },
+      "promise": {
+        "schema_version": 1,
+        "action_type": "create_replacement",
+        "order": "DEMO-K-08",
+        "sku": "K-08",
+        "destination": "Home-A",
+        "pieces": 1
+      },
+      "outcomes": {
+        "original": {
+          "adapter": "original",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-K-08",
+              "sku": "K-08",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "code_only": {
+          "adapter": "broken",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-K-08",
+              "sku": "K-08",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "data_only": {
+          "adapter": "original",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-K-08",
+              "sku": "K-08",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "both": {
+          "adapter": "broken",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-K-08",
+              "sku": "K-08",
+              "destination": "Home-A",
+              "pieces": 8,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 1,
+                "observed": 8
+              }
+            ],
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "approval_id": "approval-B-24",
+      "checkpoint_id": "checkpoint-B-24",
+      "workflow_type": "shipping",
+      "tool_arguments": {
+        "order": "DEMO-B-24",
+        "sku": "B-24",
+        "qty": 1,
+        "destination": "Home-A"
+      },
+      "promise": {
+        "schema_version": 1,
+        "action_type": "create_replacement",
+        "order": "DEMO-B-24",
+        "sku": "B-24",
+        "destination": "Home-A",
+        "pieces": 1
+      },
+      "outcomes": {
+        "original": {
+          "adapter": "original",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-B-24",
+              "sku": "B-24",
+              "destination": "Home-A",
+              "pieces": 1,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "code_only": {
+          "adapter": "broken",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-B-24",
+              "sku": "B-24",
+              "destination": "Home-A",
+              "pieces": 24,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 1,
+                "observed": 24
+              }
+            ],
+            "reason": null
+          }
+        },
+        "data_only": {
+          "adapter": "original",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-B-24",
+              "sku": "B-24",
+              "destination": "Home-A",
+              "pieces": 24,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 1,
+                "observed": 24
+              }
+            ],
+            "reason": null
+          }
+        },
+        "both": {
+          "adapter": "broken",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-B-24",
+              "sku": "B-24",
+              "destination": "Home-A",
+              "pieces": 24,
+              "resolved_unit": "case"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "mismatch",
+            "differences": [
+              {
+                "field": "effects[0].pieces",
+                "expected": 1,
+                "observed": 24
+              }
+            ],
+            "reason": null
+          }
+        }
+      }
+    },
+    {
+      "approval_id": "approval-PAIR",
+      "checkpoint_id": "checkpoint-PAIR",
+      "workflow_type": "shipping",
+      "tool_arguments": {
+        "order": "DEMO-PAIR",
+        "sku": "PAIR",
+        "qty": 2,
+        "destination": "Home-A"
+      },
+      "promise": {
+        "schema_version": 1,
+        "action_type": "create_replacement",
+        "order": "DEMO-PAIR",
+        "sku": "PAIR",
+        "destination": "Home-A",
+        "pieces": 2
+      },
+      "outcomes": {
+        "original": {
+          "adapter": "original",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-PAIR",
+              "sku": "PAIR",
+              "destination": "Home-A",
+              "pieces": 2,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "code_only": {
+          "adapter": "broken",
+          "catalog": "old",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-PAIR",
+              "sku": "PAIR",
+              "destination": "Home-A",
+              "pieces": 2,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "data_only": {
+          "adapter": "original",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-PAIR",
+              "sku": "PAIR",
+              "destination": "Home-A",
+              "pieces": 2,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        },
+        "both": {
+          "adapter": "broken",
+          "catalog": "new",
+          "effects": [
+            {
+              "action_type": "create_replacement",
+              "order": "DEMO-PAIR",
+              "sku": "PAIR",
+              "destination": "Home-A",
+              "pieces": 2,
+              "resolved_unit": "piece"
+            }
+          ],
+          "hold_reason": null,
+          "comparison": {
+            "status": "match",
+            "differences": [],
+            "reason": null
+          }
+        }
+      }
+    }
+  ]
+}

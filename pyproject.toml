@@ -1,0 +1,11 @@
+[project]
+name = "approvaldiff"
+version = "0.1.0"
+description = "Offline shipping approval simulation and rollout safety experiments"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config --basetemp=tmp/pytest"

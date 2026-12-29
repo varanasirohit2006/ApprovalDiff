@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "version": "new",
+  "items": [
+    {"sku": "SOLO", "case_size": 1, "default_unit": "piece", "fast_shipping": false, "available_units": ["piece", "case"]},
+    {"sku": "F-12", "case_size": 12, "default_unit": "piece", "fast_shipping": true, "available_units": ["piece", "case"]},
+    {"sku": "S-06", "case_size": 6, "default_unit": "case", "fast_shipping": false, "available_units": ["piece", "case"]},
+    {"sku": "K-08", "case_size": 8, "default_unit": "piece", "fast_shipping": true, "available_units": ["piece", "case"]},
+    {"sku": "B-24", "case_size": 24, "default_unit": "case", "fast_shipping": true, "available_units": ["piece", "case"]},
+    {"sku": "PAIR", "case_size": 1, "default_unit": "piece", "fast_shipping": false, "available_units": ["piece", "case"]}
+  ]
+}

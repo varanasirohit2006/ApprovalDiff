@@ -1,0 +1,70 @@
+"""Load explicit, versioned JSON inputs without normalizing saved calls."""
+
+import json
+from pathlib import Path
+
+from .models import (Catalog, CatalogItem, CatalogVersion, Promise, Proposal,
+                     Snapshot, ToolArguments, Unit)
+
+
+def _unique_object(pairs: list[tuple]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _read(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"),
+                      object_pairs_hook=_unique_object)
+
+
+def _fields(value: object, required: set[str], optional: set[str] = frozenset()) -> dict:
+    if not isinstance(value, dict):
+        raise ValueError("Expected a JSON object")
+    missing = required - value.keys()
+    extra = value.keys() - required - optional
+    if missing or extra:
+        raise ValueError(f"Invalid fields: missing={sorted(missing)}, extra={sorted(extra)}")
+    return value
+
+
+def _array(value: object, field: str) -> list:
+    if not isinstance(value, list):
+        raise ValueError(f"{field} must be a JSON array")
+    return value
+
+
+def load_snapshot(path: Path) -> Snapshot:
+    data = _fields(_read(path), {"schema_version", "snapshot_id", "proposals"})
+    proposals = []
+    for entry in _array(data["proposals"], "proposals"):
+        row = _fields(entry, {"approval_id", "checkpoint_id", "workflow_type",
+                              "tool_arguments", "promise"})
+        raw = dict(_fields(row["tool_arguments"],
+                           {"order", "sku", "qty", "destination"}, {"unit"}))
+        if "unit" in raw:
+            raw["unit"] = Unit(raw["unit"])
+        promise = _fields(row["promise"], {"schema_version", "action_type",
+                                            "order", "sku", "destination", "pieces"})
+        proposals.append(Proposal(
+            approval_id=row["approval_id"], checkpoint_id=row["checkpoint_id"],
+            workflow_type=row["workflow_type"], tool_arguments=ToolArguments(**raw),
+            promise=Promise(**promise)))
+    return Snapshot(data["schema_version"], data["snapshot_id"], tuple(proposals))
+
+
+def load_catalog(path: Path) -> Catalog:
+    data = _fields(_read(path), {"schema_version", "version", "items"})
+    items = []
+    for entry in _array(data["items"], "items"):
+        row = _fields(entry, {"sku", "case_size", "default_unit",
+                              "fast_shipping", "available_units"})
+        items.append(CatalogItem(
+            sku=row["sku"], case_size=row["case_size"],
+            default_unit=Unit(row["default_unit"]), fast_shipping=row["fast_shipping"],
+            available_units=tuple(Unit(unit) for unit in
+                                  _array(row["available_units"], "available_units"))))
+    return Catalog(data["schema_version"], CatalogVersion(data["version"]), tuple(items))

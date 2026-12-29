@@ -1,0 +1,8 @@
+# Exact development dependencies tested with Python 3.12.16.
+# pytest is the only direct development dependency; the rest are its dependencies.
+colorama==0.4.6
+iniconfig==2.3.1
+packaging==24.2
+pluggy==1.7.0
+Pygments==2.19.2
+pytest==9.2.0

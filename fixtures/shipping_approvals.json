@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "shipping-demo-v1",
+  "proposals": [
+    {
+      "approval_id": "approval-SOLO",
+      "checkpoint_id": "checkpoint-SOLO",
+      "workflow_type": "shipping",
+      "tool_arguments": {"order": "DEMO-SOLO", "sku": "SOLO", "qty": 1, "destination": "Home-A"},
+      "promise": {"schema_version": 1, "action_type": "create_replacement", "order": "DEMO-SOLO", "sku": "SOLO", "destination": "Home-A", "pieces": 1}
+    },
+    {
+      "approval_id": "approval-F-12",
+      "checkpoint_id": "checkpoint-F-12",
+      "workflow_type": "shipping",
+      "tool_arguments": {"order": "DEMO-F-12", "sku": "F-12", "qty": 1, "destination": "Home-A"},
+      "promise": {"schema_version": 1, "action_type": "create_replacement", "order": "DEMO-F-12", "sku": "F-12", "destination": "Home-A", "pieces": 1}
+    },
+    {
+      "approval_id": "approval-S-06",
+      "checkpoint_id": "checkpoint-S-06",
+      "workflow_type": "shipping",
+      "tool_arguments": {"order": "DEMO-S-06", "sku": "S-06", "qty": 2, "destination": "Home-A"},
+      "promise": {"schema_version": 1, "action_type": "create_replacement", "order": "DEMO-S-06", "sku": "S-06", "destination": "Home-A", "pieces": 2}
+    },
+    {
+      "approval_id": "approval-K-08",
+      "checkpoint_id": "checkpoint-K-08",
+      "workflow_type": "shipping",
+      "tool_arguments": {"order": "DEMO-K-08", "sku": "K-08", "qty": 1, "destination": "Home-A"},
+      "promise": {"schema_version": 1, "action_type": "create_replacement", "order": "DEMO-K-08", "sku": "K-08", "destination": "Home-A", "pieces": 1}
+    },
+    {
+      "approval_id": "approval-B-24",
+      "checkpoint_id": "checkpoint-B-24",
+      "workflow_type": "shipping",
+      "tool_arguments": {"order": "DEMO-B-24", "sku": "B-24", "qty": 1, "destination": "Home-A"},
+      "promise": {"schema_version": 1, "action_type": "create_replacement", "order": "DEMO-B-24", "sku": "B-24", "destination": "Home-A", "pieces": 1}
+    },
+    {
+      "approval_id": "approval-PAIR",
+      "checkpoint_id": "checkpoint-PAIR",
+      "workflow_type": "shipping",
+      "tool_arguments": {"order": "DEMO-PAIR", "sku": "PAIR", "qty": 2, "destination": "Home-A"},
+      "promise": {"schema_version": 1, "action_type": "create_replacement", "order": "DEMO-PAIR", "sku": "PAIR", "destination": "Home-A", "pieces": 2}
+    }
+  ]
+}
