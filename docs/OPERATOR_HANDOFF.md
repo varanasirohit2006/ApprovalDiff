@@ -18,3 +18,5 @@ Example preflight commands:
 ```
 
 The first and third commands pass this synthetic preflight. The second blocks with `approval-B-24` and `approval-S-06`, while preserving A,B as a safer forward order. Worker barriers and live version verification remain operator responsibilities.
+
+Phase 3 adds an exhaustive minimum-hold recommendation to scan reports. The selected order's verdict remains independent of that recommendation. When every order needs holds, the report keeps the best route and its IDs but still blocks automatic promotion. If search cannot complete within `--max-orders`, the report returns error 2 without any route. A standalone `plan --input` result is a solver demonstration without verified replay evidence and cannot authorize release.

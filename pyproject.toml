@@ -1,6 +1,6 @@
 [project]
 name = "approvaldiff"
-version = "0.2.0"
+version = "0.3.0"
 description = "Offline shipping approval simulation and rollout safety experiments"
 readme = "README.md"
 requires-python = ">=3.12"

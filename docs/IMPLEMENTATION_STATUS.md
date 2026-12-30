@@ -72,8 +72,41 @@ Verified on Windows with Python 3.12.16 and the unchanged pinned test dependenci
 
 Reviewable local evidence was generated under `reports/`: `phase2-broken.json`, `phase2-catalog-first.json`, `phase2-carrier.json`, and `phase2-rollback.json`. These generated artifacts are intentionally ignored by Git.
 
+## Completed Phase 3
+
+- [x] Add the independent seven-request challenge in `fixtures/challenge.json` and handwritten expected scores under `fixtures/expected/planning/`.
+- [x] Add immutable, domain-independent unsafe tables with complete state and ID validation, safe endpoint checks, and canonical component sets.
+- [x] Score every permutation with ordinary sets; retain distinct request identities, full step exposure, newly held IDs, and one deterministic optimum.
+- [x] Add the specified greedy baseline, breaking ties alphabetically, and report the number of distinct holds saved.
+- [x] Implement an independent recursive oracle in `tests/oracle.py` without application imports.
+- [x] Add `plan --input ...` with optional all-order scores, selected order, rollback, atomic reports, and exit-code behavior. Standalone tables never authorize automatic release.
+- [x] Integrate exhaustive recommendations into verified scans, including positive-hold optima that keep the automatic gate blocked.
+- [x] Check exponential state and factorial work limits before enumeration; incomplete or failed planning returns no optimum.
+- [x] Protect every repository fixture from either command's report output. Keep the original documents unchanged and retain the fixed project layout.
+
+## Phase 3 validation
+
+Verified on Windows with Python 3.12.16 and the unchanged pinned test dependencies:
+
+```text
+.\.venv\Scripts\python.exe -m pytest -q
+255 passed in 18.11s
+```
+
+- All six handwritten challenge scores match: A,B,C=3; A,C,B=3; B,A,C=2; B,C,A=5; C,A,B=4; C,B,A=3. The optimum holds exactly Q and R, while the specified greedy baseline holds P, Q and R.
+- Repeated exposure at B and AB retains both steps without double-counting Q or R.
+- Sixty seeded small tables (12 each for 1-5 components, seed 30817) agree with the independent recursive oracle in both forward and rollback directions. Every returned route's exact held IDs are checked.
+- Shuffled input ordering and all-clean ties produce deterministic representatives. One-component, zero-request tables are supported; zero-component input is rejected explicitly.
+- Off-path missing states, canonical duplicates, unknown components or requests, malformed JSON, duplicate IDs, and unsafe endpoints are rejected before a plan is returned.
+- State-space and factorial budgets are enforced before enumeration; a budget failure returns no optimum.
+- Verified scans retain the chosen-order verdict independently of the optimum, preserve full finding reasons, and recommend positive-hold optima with a blocked gate. Incomplete replay evidence never reaches the planner.
+- Standalone table commands remain blocked even for zero-hold optima. Failed writes, invalid inputs, and incomplete searches return exit 2 without routes.
+- Fixture overwrite protection, atomic/default report saving, offline behavior, input immutability, rollback removal orders, and all previous regressions pass. Documentation links resolve, and all four supplied source documents remain unchanged.
+
+Generated local evidence: `reports/phase3-challenge.json` contains all six scores, the optimum, greedy baseline, and blocked decision; `reports/phase3-carrier-selected.json` retains the blocked B,C,A route beside the zero-hold A,B,C recommendation. These reports are ignored by Git.
+
 ## Next phase
 
-Phase 3: add the independent seven-request challenge and an exhaustive rollout scorer in `approvaldiff/planner.py`, with an independent oracle under `tests/oracle.py`. Reproduce all six scores and return B,A,C holding exactly Q and R. A positive-hold recommendation must retain a blocked automatic gate.
+Phase 4: add exact search over active-component sets while retaining incomparable held-request sets and pruning supersets. Preserve the independent exhaustive oracle, check the four-component history trap, run the plan's 200 seeded comparisons for k=2 through 6, and record search work and limits.
 
-The `demo` command remains a demonstration. `scan --gate` supplies an offline preflight for a selected order. Minimum positive-hold optimization, a real workflow engine, cloud integration, and benchmarks have not been implemented.
+The `demo` command remains a demonstration. `plan --gate` blocks standalone table results; `scan --gate` supplies an offline preflight backed by replay evidence. Search pruning, a real workflow engine, cloud integration, and benchmarks have not been implemented.

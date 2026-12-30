@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "table_id": "seven-request-challenge-v1",
+  "scores": [
+    {"order": ["A", "B", "C"], "held_ids": ["P", "Q", "R"], "hold_count": 3},
+    {"order": ["A", "C", "B"], "held_ids": ["P", "S", "T"], "hold_count": 3},
+    {"order": ["B", "A", "C"], "held_ids": ["Q", "R"], "hold_count": 2},
+    {"order": ["B", "C", "A"], "held_ids": ["Q", "R", "T", "U", "V"], "hold_count": 5},
+    {"order": ["C", "A", "B"], "held_ids": ["S", "T", "U", "V"], "hold_count": 4},
+    {"order": ["C", "B", "A"], "held_ids": ["T", "U", "V"], "hold_count": 3}
+  ],
+  "best": {"order": ["B", "A", "C"], "held_ids": ["Q", "R"], "hold_count": 2},
+  "greedy": {"order": ["A", "B", "C"], "held_ids": ["P", "Q", "R"], "hold_count": 3}
+}

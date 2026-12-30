@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "table_id": "seven-request-challenge-v1",
+  "components": ["A", "B", "C"],
+  "request_ids": ["P", "Q", "R", "S", "T", "U", "V"],
+  "states": [
+    {"active": [], "unsafe_ids": []},
+    {"active": ["A"], "unsafe_ids": ["P"]},
+    {"active": ["B"], "unsafe_ids": ["Q", "R"]},
+    {"active": ["C"], "unsafe_ids": ["T", "U", "V"]},
+    {"active": ["A", "B"], "unsafe_ids": ["Q", "R"]},
+    {"active": ["A", "C"], "unsafe_ids": ["S", "T"]},
+    {"active": ["B", "C"], "unsafe_ids": ["T", "U", "V"]},
+    {"active": ["A", "B", "C"], "unsafe_ids": []}
+  ]
+}

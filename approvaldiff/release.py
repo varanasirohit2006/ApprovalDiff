@@ -1,7 +1,8 @@
-"""Assess a selected rollout against complete evidence and find a zero-hold route."""
+"""Assess a selected rollout and recommend the minimum distinct holds from verified evidence."""
 
 from dataclasses import dataclass
 
+from .planner import DEFAULT_MAX_ORDERS, Solution, UnsafeState, UnsafeTable, solve
 from .replay import Finding, VerifiedScan
 
 
@@ -32,6 +33,7 @@ class Assessment:
     reason: str
     chosen_route: Route | None = None
     recommended_route: Route | None = None
+    optimization: Solution | None = None
 
     @property
     def exit_code(self) -> int:
@@ -62,33 +64,8 @@ def _route(scan_result: VerifiedScan, order: tuple[str, ...], direction: str) ->
     return Route(order, direction, tuple(steps), tuple(sorted(held)))
 
 
-def _zero_hold_order(scan_result: VerifiedScan, direction: str) -> tuple[str, ...] | None:
-    # Reachability through safe states only. Minimizing positive hold costs is Phase 3-4 work.
-    components = frozenset(scan_result.manifest.components)
-    start, goal = (frozenset(), components) if direction == "forward" else (components, frozenset())
-    dead_ends = set()
-
-    def visit(active: frozenset[str]) -> tuple[str, ...] | None:
-        if active == goal:
-            return ()
-        if active in dead_ends:
-            return None
-        available = components - active if direction == "forward" else active
-        for component in sorted(available):
-            next_active = active | {component} if direction == "forward" else active - {component}
-            if scan_result.state(tuple(next_active)).unsafe_ids:
-                continue
-            suffix = visit(next_active)
-            if suffix is not None:
-                return (component,) + suffix
-        dead_ends.add(active)
-        return None
-
-    return visit(start)
-
-
 def assess(scan_result: VerifiedScan, order: tuple[str, ...] | None = None, *,
-           direction: str = "forward") -> Assessment:
+           direction: str = "forward", max_orders: int = DEFAULT_MAX_ORDERS) -> Assessment:
     if direction not in ("forward", "rollback"):
         raise ValueError("Direction must be forward or rollback")
     if order is not None:
@@ -97,12 +74,19 @@ def assess(scan_result: VerifiedScan, order: tuple[str, ...] | None = None, *,
         return Assessment("error", "Incomplete or invalid replay evidence; no rollout is available")
     if not scan_result.endpoints_safe:
         return Assessment("block", "Unsafe baseline or final state; no rollout is available")
-    safe_order = _zero_hold_order(scan_result, direction)
-    recommendation = _route(scan_result, safe_order, direction) if safe_order is not None else None
-    selected_order = order if order is not None else (safe_order or scan_result.manifest.components)
+    try:
+        table = UnsafeTable(scan_result.manifest.components,
+                            tuple(sorted({row.proposal.approval_id for row in scan_result.rows})),
+                            tuple(UnsafeState(state.version_set, state.unsafe_ids)
+                                  for state in scan_result.states))
+        optimization = solve(table, direction=direction, max_orders=max_orders)
+    except ValueError as failure:
+        return Assessment("error", f"Planning did not complete: {failure}")
+    recommendation = _route(scan_result, optimization.best.order, direction)
+    selected_order = order if order is not None else optimization.best.order
     selected = _route(scan_result, selected_order, direction)
     if selected.held_ids:
         return Assessment("block", "The selected order requires holds and cannot pass automatically",
-                          selected, recommendation)
+                          selected, recommendation, optimization)
     return Assessment("pass", "Complete evidence and zero holds for the selected simulated order",
-                      selected, recommendation)
+                      selected, recommendation, optimization)

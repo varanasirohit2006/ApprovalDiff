@@ -139,7 +139,7 @@ def test_invalid_selected_order_is_an_error(order, replay_run):
         assess(scan(replay_run), order)
 
 
-def test_no_zero_hold_route_blocks_without_claiming_a_minimum(replay_run):
+def test_positive_hold_optimum_is_recommended_but_still_blocks(replay_run):
     from approvaldiff.report import build_report
     rows = list(execute(replay_run, build_manifest(replay_run)))
     index = next(i for i, row in enumerate(rows)
@@ -151,6 +151,10 @@ def test_no_zero_hold_route_blocks_without_claiming_a_minimum(replay_run):
     assessment = assess(verified)
     assert assessment.exit_code == 1
     assert assessment.chosen_route is not None
-    assert assessment.recommended_route is None
+    assert assessment.recommended_route.order == ("A", "B")
+    assert assessment.recommended_route.held_ids == ("approval-B-24",)
+    assert assessment.optimization.orders_evaluated == 2
     report = build_report(replay_run, verified, assessment)
-    assert report["order_source"] == "alphabetical_evaluation"
+    assert report["order_source"] == "optimal_recommendation"
+    assert report["optimization"]["minimum_hold_count"] == 1
+    assert report["optimization"]["optimal"] is True

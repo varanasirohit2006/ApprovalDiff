@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 
 from .models import (CarrierRules, CarrierVersion, Catalog, CatalogItem, CatalogVersion,
-                     Promise, Proposal, Snapshot, ToolArguments, Unit)
+                     Promise, Proposal, Snapshot, ToolArguments, Unit, require_schema, require_text)
+from .planner import UnsafeState, UnsafeTable
 
 
 DEFAULT_SHIPPING_DIRECTORY = Path(__file__).resolve().parent.parent / "fixtures" / "shipping"
@@ -77,3 +78,17 @@ def load_carrier(path: Path) -> CarrierRules:
     data = _fields(_read(path), {"schema_version", "version", "missing_unit_case_skus"})
     return CarrierRules(data["schema_version"], CarrierVersion(data["version"]),
                         tuple(_array(data["missing_unit_case_skus"], "missing_unit_case_skus")))
+
+
+def load_plan_input(path: Path) -> tuple[str, UnsafeTable]:
+    data = _fields(_read(path), {"schema_version", "table_id", "components", "request_ids", "states"})
+    require_schema(data["schema_version"])
+    require_text(data["table_id"], "table_id")
+    states = []
+    for value in _array(data["states"], "states"):
+        row = _fields(value, {"active", "unsafe_ids"})
+        states.append(UnsafeState(tuple(_array(row["active"], "active")),
+                                  tuple(_array(row["unsafe_ids"], "unsafe_ids"))))
+    table = UnsafeTable(tuple(_array(data["components"], "components")),
+                        tuple(_array(data["request_ids"], "request_ids")), tuple(states))
+    return data["table_id"], table

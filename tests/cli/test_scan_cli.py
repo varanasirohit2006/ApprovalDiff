@@ -62,7 +62,7 @@ def test_no_order_uses_a_labelled_zero_hold_recommendation():
     report = json.loads(completed.stdout)
     assert completed.returncode == 0
     assert report["requested_order"] is None
-    assert report["order_source"] == "zero_hold_recommendation"
+    assert report["order_source"] == "optimal_recommendation"
     assert report["chosen_route"]["order"] == ["A", "B"]
 
 

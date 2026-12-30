@@ -14,14 +14,18 @@ ApprovalDiff/
     checker.py                  Independent promise-versus-effect comparison
     demo.py                     Phase 1 demonstration
     replay.py                   Run binding, manifests, isolation and reconciliation
-    release.py                  Selected-order preflight and zero-hold reachability
+    planner.py                  Complete unsafe-ID tables and exhaustive distinct-hold scoring
+    release.py                  Selected-order preflight and optimal rollout recommendation
     report.py                   Evidence serialization and atomic report writes
   fixtures/
+    challenge.json              Independent seven-request planning challenge
     shipping/                   Approved snapshots, catalogs and carrier versions
     expected/
       shipping/                 Independent tables and regression report examples
+      planning/                 Handwritten challenge scores and expected optimum
   tests/
     conftest.py                 Shared fixture loading and test configuration
+    oracle.py                   Independent recursive scorer and exhaustive reference
     unit/                       Model, input, simulator, checker and writer checks
     integration/                Replay coverage and release-policy behavior
     cli/                        Commands, JSON reports and exit-code checks
@@ -37,9 +41,9 @@ ApprovalDiff/
 
 ## Rules for later phases
 
-- Phase 3 adds `approvaldiff/planner.py`, the independent challenge fixture, and `tests/oracle.py`. Phase 4 extends the planner and compares it with that independent oracle. `release.py` currently checks zero-hold reachability; it does not minimize a positive number of holds.
+- Phase 3 provides `approvaldiff/planner.py`, `fixtures/challenge.json`, and `tests/oracle.py`. Phase 4 extends the planner with set-preserving pruning and compares it with the independent oracle. Keep the exhaustive implementation as an easy-to-review small-input baseline.
 - Phase 5 adds `approvaldiff/workflow.py` and workflow integration tests. Phase 6 adds `approvaldiff/renewals.py`, `fixtures/renewals/`, and `fixtures/expected/renewals/`.
 - Add container, CI, and infrastructure files at their planned phase. Keep infrastructure definitions in `infra/` and CI workflows in `.github/workflows/` when needed.
 - Runtime code must never import the expected fixtures or use them to calculate an observed result. Input fixtures are read-only during demonstrations and scans.
-- Keep all generated evidence in `reports/`. Every scan saves a uniquely named full JSON report there by default; `--output` chooses a specific destination. Do not overwrite shipping inputs with reports.
+- Keep all generated evidence in `reports/`. Every scan or plan command saves a uniquely named JSON report there by default; `--output` chooses a specific destination. Both commands protect the entire repository `fixtures/` tree. Custom shipping input directories and the exact planning input file are protected too.
 - Preserve the supplied source documents under their original filenames in `docs/`. Record progress in `IMPLEMENTATION_STATUS.md` and decisions in review or design documents.

@@ -7,14 +7,26 @@ import sys
 from uuid import uuid4
 
 from .demo import build_demo, print_demo
-from .fixtures import DEFAULT_SHIPPING_DIRECTORY, load_carrier, load_catalog, load_snapshot
+from .fixtures import (DEFAULT_SHIPPING_DIRECTORY, load_carrier, load_catalog,
+                       load_plan_input, load_snapshot)
 from .models import Adapter
+from .planner import DEFAULT_MAX_ORDERS, UnsafeEndpoints, solve
 from .release import assess, validate_order
 from .replay import ReplayRun, scan
-from .report import build_report, error_report, write_report
+from .report import (build_plan_report, build_report, error_report, plan_error_report, write_report)
 
 
 DEFAULT_REPORT_DIRECTORY = Path(__file__).resolve().parent.parent / "reports"
+
+
+def _protected_output(output: Path, *, input_directory: Path | None = None,
+                      input_path: Path | None = None) -> bool:
+    destination = output.resolve()
+    if destination.is_relative_to(DEFAULT_SHIPPING_DIRECTORY.parent.resolve()):
+        return True
+    if input_directory is not None and destination.is_relative_to(input_directory.resolve()):
+        return True
+    return input_path is not None and destination == input_path.resolve()
 
 
 def _order(value: str) -> tuple[str, ...]:
@@ -40,7 +52,8 @@ def _print_scan(report: dict, gated: bool, output: Path | None) -> None:
         summary = report["summary"]
         print(f"Changed calls: {summary['changed_tool_calls']}/{summary['requests']}; "
               f"final mismatches: {summary['final_mismatches']}; final holds: {summary['final_holds']}")
-    route_labels = (("Selected order", "chosen_route"), ("Zero-hold recommendation", "recommended_route"))
+    route_labels = (("Selected order", "chosen_route"),
+                    ("Minimum-hold recommendation", "recommended_route"))
     for label, key in route_labels:
         route = report[key]
         if route is not None:
@@ -56,14 +69,15 @@ def _print_scan(report: dict, gated: bool, output: Path | None) -> None:
 def _scan_command(args) -> int:
     output_allowed = True
     try:
-        if args.output is not None and args.output.resolve().is_relative_to(args.fixtures.resolve()):
+        if args.output is not None and _protected_output(args.output, input_directory=args.fixtures):
             output_allowed = False
-            raise ValueError("Report output must be outside the shipping input directory")
+            raise ValueError("Report output must be outside the shipping input directory "
+                             "and repository fixtures/")
         run = _load_run(args)
         if args.order is not None:
             validate_order(args.order, run.components)
         verified = scan(run)
-        assessment = assess(verified, args.order, direction=args.direction)
+        assessment = assess(verified, args.order, direction=args.direction, max_orders=args.max_orders)
         report = build_report(run, verified, assessment, requested_order=args.order, direction=args.direction)
     except (OSError, ValueError) as failure:
         report = error_report(run_id=args.run_id, candidate=args.candidate, reason=str(failure),
@@ -85,6 +99,62 @@ def _scan_command(args) -> int:
     return exit_code if args.gate or exit_code == 2 else 0
 
 
+def _print_plan(report: dict, output: Path | None, gated: bool) -> None:
+    print(f"ApprovalDiff exhaustive planner {report['run_id']}")
+    optimization = report.get("optimization")
+    if optimization is not None:
+        print(f"Scored {optimization['orders_evaluated']}/{optimization['total_orders']} orders; "
+              f"minimum holds: {optimization['minimum_hold_count']}")
+        for route in report["all_order_scores"]:
+            print(f"  {','.join(route['order'])}: {route['hold_count']} holds "
+                  f"({', '.join(route['held_ids']) or 'none'})")
+        for label, key in (("Selected order", "chosen_route"), ("Recommendation", "recommended_route")):
+            route = report[key]
+            print(f"{label}: {','.join(route['order'])}; held IDs: {', '.join(route['held_ids']) or 'none'}")
+        greedy = optimization["greedy_route"]
+        print(f"Greedy baseline: {','.join(greedy['order'])}; {greedy['hold_count']} holds; "
+              f"saved: {optimization['holds_saved_vs_greedy']}")
+    print(f"Automatic release: {report['gate']['decision'].upper()} - {report['gate']['reason']}")
+    if output is not None:
+        print(f"Report: {output}")
+    if not gated and report["gate"]["decision"] != "error":
+        print("Inspection only: use --gate to return the blocked release decision as the exit code.")
+
+
+def _plan_command(args) -> int:
+    output_allowed = True
+    try:
+        if _protected_output(args.output, input_path=args.input):
+            output_allowed = False
+            raise ValueError("Report output must be outside fixtures/ and must not overwrite its input")
+        table_id, table = load_plan_input(args.input)
+        if args.order is not None:
+            validate_order(args.order, table.components)
+        solution = solve(table, direction=args.direction, max_orders=args.max_orders,
+                         retain_scores=args.all_orders)
+        report = build_plan_report(table_id, table, solution, run_id=args.run_id, requested_order=args.order)
+    except UnsafeEndpoints as failure:
+        report = plan_error_report(run_id=args.run_id, reason=str(failure), requested_order=args.order,
+                                   direction=args.direction, endpoint_findings=failure.endpoints)
+    except (OSError, ValueError) as failure:
+        report = plan_error_report(run_id=args.run_id, reason=str(failure),
+                                   requested_order=args.order, direction=args.direction)
+    written_output = None
+    if output_allowed:
+        try:
+            write_report(args.output, report)
+            written_output = args.output
+        except (OSError, ValueError) as failure:
+            report = plan_error_report(run_id=args.run_id, reason=f"Report could not be written: {failure}",
+                                       requested_order=args.order, direction=args.direction)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        _print_plan(report, written_output, args.gate)
+    exit_code = report["gate"]["exit_code"]
+    return exit_code if args.gate or exit_code == 2 else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Offline approval safety experiments")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -100,15 +170,27 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--order", type=_order, help="Each component exactly once, for example A,B or B,A,C")
     replay.add_argument("--direction", choices=("forward", "rollback"), default="forward")
     replay.add_argument("--max-replays", type=int, default=10_000)
+    replay.add_argument("--max-orders", type=int, default=DEFAULT_MAX_ORDERS)
     replay.add_argument("--run-id", default=str(uuid4()))
     replay.add_argument("--output", type=Path, help="Report path; defaults to a unique file under reports/")
     replay.add_argument("--json", action="store_true", help="Print the full JSON report")
     replay.add_argument("--gate", action="store_true", help="Return 0=pass, 1=block, 2=error")
+    plan = commands.add_parser("plan", help="Find the exact minimum for a complete unsafe-ID table")
+    plan.add_argument("--input", type=Path, required=True)
+    plan.add_argument("--order", type=_order,
+                      help="Evaluate this order while retaining the optimum separately")
+    plan.add_argument("--direction", choices=("forward", "rollback"), default="forward")
+    plan.add_argument("--max-orders", type=int, default=DEFAULT_MAX_ORDERS)
+    plan.add_argument("--all-orders", action="store_true", help="Retain and display every scored order")
+    plan.add_argument("--run-id", default=str(uuid4()))
+    plan.add_argument("--output", type=Path, help="Report path; defaults to a unique file under reports/")
+    plan.add_argument("--json", action="store_true")
+    plan.add_argument("--gate", action="store_true", help="Block standalone tables; return 1=block, 2=error")
     args = parser.parse_args(argv)
-    if args.command == "scan":
+    if args.command in ("scan", "plan"):
         if args.output is None:
-            args.output = DEFAULT_REPORT_DIRECTORY / f"scan-{uuid4()}.json"
-        return _scan_command(args)
+            args.output = DEFAULT_REPORT_DIRECTORY / f"{args.command}-{uuid4()}.json"
+        return _scan_command(args) if args.command == "scan" else _plan_command(args)
     try:
         report = build_demo(args.fixtures, Adapter(args.candidate))
     except (OSError, ValueError) as failure:

@@ -1,12 +1,14 @@
 """JSON evidence reports and atomic writes for completed or failed scans."""
 
 from dataclasses import asdict
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .checker import compare
 from .models import Decision, Proposal
+from .planner import ScoredOrder, Solution, UnsafeTable, score
 from .release import Assessment
 from .replay import ReplayKey, ReplayRow, ReplayRun, VerifiedScan, classify
 
@@ -84,14 +86,64 @@ def build_report(run: ReplayRun, scan_result: VerifiedScan, assessment: Assessme
             "states": [asdict(state) for state in scan_result.states],
             "requested_order": requested_order, "direction": direction,
             "order_source": ("requested" if requested_order is not None else
-                             "zero_hold_recommendation" if assessment.recommended_route is not None else
-                             "alphabetical_evaluation" if assessment.chosen_route is not None else None),
+                             "optimal_recommendation" if assessment.recommended_route is not None else None),
             "chosen_route": _route_data(assessment.chosen_route),
             "recommended_route": _route_data(assessment.recommended_route),
+            "optimization": solution_data(assessment.optimization),
             "gate": {"decision": assessment.decision, "reason": assessment.reason,
                      "exit_code": assessment.exit_code, "scope": "offline_preflight",
                      "operator_requirements": OPERATOR_REQUIREMENTS},
             "replays": replay_data}
+
+
+def _score_data(route: ScoredOrder) -> dict:
+    return {**asdict(route), "hold_count": route.hold_count}
+
+
+def solution_data(solution: Solution | None) -> dict | None:
+    if solution is None:
+        return None
+    return {"method": "exhaustive", "complete": True, "optimal": True,
+            "orders_evaluated": solution.orders_evaluated, "total_orders": solution.total_orders,
+            "minimum_hold_count": solution.best.hold_count, "greedy_route": _score_data(solution.greedy),
+            "holds_saved_vs_greedy": solution.greedy.hold_count - solution.best.hold_count}
+
+
+def build_plan_report(table_id: str, table: UnsafeTable, solution: Solution, *, run_id: str,
+                      requested_order: tuple[str, ...] | None = None) -> dict:
+    selected = (score(requested_order, table, direction=solution.best.direction)
+                if requested_order is not None else solution.best)
+    input_data = json.dumps({"table_id": table_id, **asdict(table)}, sort_keys=True, separators=(",", ":"))
+    if selected.held_ids:
+        reason = "The selected order requires holds and cannot pass automatically"
+    else:
+        reason = "A standalone unsafe table has no verified replay evidence and cannot authorize release"
+    return {"schema_version": 1, "kind": "planning_table", "run_id": run_id, "table_id": table_id,
+            "input_digest": sha256(input_data.encode("utf-8")).hexdigest(),
+            "evidence_source": "standalone_unsafe_table", "release_evidence_verified": False,
+            "components": table.components, "request_ids": table.request_ids,
+            "states": [asdict(state) for state in table.states],
+            "validation": {"complete": True, "states_received": len(table.states),
+                           "states_expected": 1 << len(table.components), "endpoints_safe": True},
+            "direction": selected.direction, "requested_order": requested_order,
+            "order_source": "requested" if requested_order is not None else "optimal_recommendation",
+            "chosen_route": _score_data(selected), "recommended_route": _score_data(solution.best),
+            "optimization": solution_data(solution),
+            "all_order_scores": [_score_data(route) for route in solution.scores],
+            "gate": {"decision": "block", "exit_code": 1, "reason": reason,
+                     "scope": "standalone_unsafe_table", "operator_requirements": OPERATOR_REQUIREMENTS}}
+
+
+def plan_error_report(*, run_id: str, reason: str, requested_order: tuple[str, ...] | None,
+                      direction: str, endpoint_findings: tuple = ()) -> dict:
+    code = 1 if endpoint_findings else 2
+    return {"schema_version": 1, "kind": "planning_table_error", "run_id": run_id,
+            "evidence_source": "standalone_unsafe_table", "release_evidence_verified": False,
+            "direction": direction, "requested_order": requested_order,
+            "chosen_route": None, "recommended_route": None, "optimization": None,
+            "endpoint_findings": [asdict(state) for state in endpoint_findings],
+            "gate": {"decision": "block" if code == 1 else "error", "exit_code": code,
+                     "reason": reason, "scope": "standalone_unsafe_table"}}
 
 
 def error_report(*, run_id: str, candidate: str, reason: str,
