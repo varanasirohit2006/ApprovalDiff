@@ -2,7 +2,7 @@
 
 ApprovalDiff checks whether a pending human approval still means the same thing after code or data changes. Phase 1 reproduces the shipping example: identical saved arguments approve one filter, but a broken adapter resolves the quantity to a case of twelve.
 
-**Status: Phases 0-3 implemented.** The project provides offline simulation, exact replay coverage checks, promise comparisons, and an exhaustive planner that minimizes distinct held requests. Phase 4 adds search pruning for larger cases.
+**Status: Phases 0-4 implemented.** The local core provides offline simulation, exact replay coverage checks, promise comparisons, and an exact planner that minimizes distinct held requests. The exhaustive solver remains available as a reference. Phase 5 adds real workflow pause/resume behavior.
 
 ## Run locally
 
@@ -72,7 +72,7 @@ All scans save their full JSON evidence atomically under `reports/` by default. 
 
 Each run binds the snapshot, schema, candidate, catalogs, and optional carriers to its manifest. Replays use fresh copies and append-only action recorders. Exact result keys and their multiplicity must match the manifest; equal counts alone are insufficient. Exceptions preserve any recorded attempted actions and block the run. Unknown inputs are errors, while known missing SKUs or units are business holds.
 
-The report retains field differences and reasons, classifies A/B failure patterns, lists all unsafe state IDs, and records the selected path, newly held IDs, and their distinct union. The Phase 3 planner evaluates every rollout order and recommends the minimum number of distinct held IDs, retaining alphabetical order for ties. The gate evaluates the exact requested order. A recommendation with positive holds remains blocked. A configured search limit returns an error without a partial recommendation.
+The report retains field differences and reasons, classifies A/B failure patterns, lists all unsafe state IDs, and records the selected path, newly held IDs, and their distinct union. The planner recommends the minimum number of distinct held IDs. The default exact solver prunes dominated held sets; `--solver exhaustive` evaluates every order. Both return a deterministic optimum; they can choose different tied routes. The gate evaluates the exact requested order. A recommendation with positive holds remains blocked. A configured search limit returns an error without a partial recommendation.
 
 The gate is an offline preflight for the exact selected order. See [operator handoff](docs/OPERATOR_HANDOFF.md) for snapshot pinning, request isolation, worker drain, propagation checks, rollback, and rechecks.
 
@@ -98,19 +98,43 @@ Greedy starts with A because one immediate hold looks cheaper than two. Exhausti
 
 `plan` always labels the input as a standalone unsafe table with unverified replay evidence. With `--gate`, a valid puzzle result returns exit 1, including a zero-hold puzzle. Missing/duplicate states, unknown IDs, malformed input, an exceeded search budget, or a failed report write return exit 2. Unsafe endpoints block with exit 1 and no route. Without `--gate`, successful inspection returns 0 while retaining the blocked verdict in the report. Only `scan --gate` can pass an offline release preflight after verified replays.
 
-The planner validates every subset before scoring, keeps all request identities, enumerates permutations of sorted components, and rechecks the winning trace. `--all-orders` retains each scored route; the default keeps only the best route and the greedy comparison. Both commands support `--max-orders` (default 40,320, or 8! orders). The table validator caps the state space at 4,096 states; actual exhaustive planning usually reaches its factorial budget first. `--direction rollback` scores component removal orders.
+The planner validates every subset before search, keeps all request identities, and rechecks the winning trace. `--solver exhaustive` enumerates permutations of sorted components. `--all-orders` requests a separately bounded exhaustive audit and retains each scored route, even when using exact search. The default keeps only the best route and the greedy comparison. `--max-orders` (default 40,320, or 8! orders) applies to exhaustive runs and that audit. The table validator caps the state space at 4,096 states. `--direction rollback` scores component removal orders.
 
-The implementation uses ordinary sets and `itertools.permutations`. Its work grows as k! orders with k steps and set unions proportional to affected IDs. These are configured limits, not performance claims. A separate recursive [test oracle](tests/oracle.py) imports no application code. Independent expected scores are in [the planning expectations](fixtures/expected/planning/challenge.json). Phase 4 will introduce pruning while preserving this exhaustive baseline.
+The exhaustive implementation uses ordinary sets and `itertools.permutations`. Its work grows as k! orders with k steps and set unions proportional to affected IDs. A separate recursive [test oracle](tests/oracle.py) imports no application code. Independent expected scores are in [the planning expectations](fixtures/expected/planning/challenge.json).
+
+## Phase 4 exact search
+
+At each active component set, the search retains multiple incomparable sets of held IDs and the orders reaching them. It discards a new set only when an existing set is a subset, removes strict supersets, and keeps the first representative for equal sets. Processing complete layers ensures all incoming histories are considered before extending a state. Rollback processes active sizes in reverse. The final trace is recomputed from the original table.
+
+If H is a subset of J, then H union F is a subset of J union F for every future exposure F. At the same active state, both histories have the same available continuations, so dropping J cannot lose a strictly better cost. This assumes the simulator's version state fully determines the outcome; mixed workers or rollout history need a richer model.
+
+The [four-component history trap](fixtures/planning/history-trap.json) proves why a single minimum count per state fails. A,B reaches AB holding P; B,A reaches AB holding Q. The next state exposes Q. Exact search retains both histories and chooses **B,A,C,D**, holding Q once instead of P and Q.
+
+```powershell
+.\.venv\Scripts\python.exe -m approvaldiff plan --input fixtures/planning/history-trap.json --gate
+.\.venv\Scripts\python.exe -m approvaldiff plan --input fixtures/challenge.json --solver exhaustive --all-orders
+.\.venv\Scripts\python.exe -m approvaldiff plan --input fixtures/challenge.json --max-transitions 1 --gate
+.\.venv\Scripts\python.exe scripts/evaluate_planner.py --output reports/phase4-evaluation.json
+```
+
+The history trap blocks with one required hold. The forced limit returns error 2 with `complete=false`, `optimal=false`, counters, and no recommendation. Valid replay evidence is still required for a release pass.
+
+Both plan and scan default to `--solver exact`. Limits are `--max-transitions 1000000` (label extensions), `--max-labels 100000` (total retained labels across stored states), and `--max-comparisons 5000000` (subset checks). Reports distinguish the k times 2^(k-1) graph edges from label extensions along those edges and record maximum labels per state. `orders_evaluated=0` means exact search proved the optimum without enumerating orders; `--all-orders` adds the exhaustive audit count. One reproducible optimum is guaranteed, not all ties or the lexicographically first optimum.
+
+The state space remains exponential, and a state can retain many incomparable held sets. Ordinary `frozenset` records keep the pruning rule visible; integer bit masks have not been adopted. The [Phase 4 evaluation](docs/PHASE4_EVALUATION.md) records measured ranges, raw evidence location, and stopping limits. The 200-case suite uses seed 40817 with 40 tables at each k from 2 through 6, 1-20 request IDs, and sparse, dense, and highly overlapping exposures.
 
 ## Structure
 
 ```text
 approvaldiff/            Models, simulation, replay, exhaustive planning, release policy, CLI
 fixtures/challenge.json Independent complete planning challenge
+fixtures/planning/      Four-component history trap
 fixtures/shipping/      Synthetic approvals, catalogs and carrier versions
 fixtures/expected/shipping/  Independent matrices, contracts and sample evidence
 fixtures/expected/planning/  Handwritten rollout scores and optimum
 tests/oracle.py          Independent recursive planner reference
+tests/planning_cases.py  Reproducible 200-case comparison suite
+scripts/                Local measurement and validation commands
 tests/unit/             Focused validation and pure function tests
 tests/integration/      Replay reconciliation and release behavior
 tests/cli/              Commands, JSON output and exit codes
@@ -127,4 +151,4 @@ The expected quantities are transcribed independently in [matrix.json](fixtures/
 
 Read the [plan review](docs/PLAN_REVIEW.md), [implementation status](docs/IMPLEMENTATION_STATUS.md), and [original implementation plan](docs/APPROVALDIFF_PLAN.md). The original problem statement and both PDFs are in `docs/` with their supplied filenames and contents preserved.
 
-The supplied brief refers to a starter ZIP that was absent from the workspace. This implementation was written from the supplied requirements and tables. Search pruning, real LangGraph checkpoints, renewals, containers, CI, AWS, and performance measurements remain future work in the phase order of the implementation plan.
+The supplied brief refers to a starter ZIP that was absent from the workspace. This implementation was written from the supplied requirements and tables. Real LangGraph checkpoints, renewals, containers, CI, AWS, and the broader Phase 8 evaluation remain future work in the phase order of the implementation plan.

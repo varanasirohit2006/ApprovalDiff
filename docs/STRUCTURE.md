@@ -14,11 +14,12 @@ ApprovalDiff/
     checker.py                  Independent promise-versus-effect comparison
     demo.py                     Phase 1 demonstration
     replay.py                   Run binding, manifests, isolation and reconciliation
-    planner.py                  Complete unsafe-ID tables and exhaustive distinct-hold scoring
+    planner.py                  Exact set-preserving search, exhaustive reference and work counters
     release.py                  Selected-order preflight and optimal rollout recommendation
     report.py                   Evidence serialization and atomic report writes
   fixtures/
     challenge.json              Independent seven-request planning challenge
+    planning/                   Four-component history trap and later planning inputs
     shipping/                   Approved snapshots, catalogs and carrier versions
     expected/
       shipping/                 Independent tables and regression report examples
@@ -26,10 +27,12 @@ ApprovalDiff/
   tests/
     conftest.py                 Shared fixture loading and test configuration
     oracle.py                   Independent recursive scorer and exhaustive reference
+    planning_cases.py           Seeded sparse, dense and overlapping comparison tables
     unit/                       Model, input, simulator, checker and writer checks
     integration/                Replay coverage and release-policy behavior
     cli/                        Commands, JSON reports and exit-code checks
   docs/                         Original sources, plan, decisions and progress
+  scripts/                      Reproducible local evaluation commands
   reports/                      Generated full scan evidence (ignored)
   tmp/                          Scratch files and pytest data (ignored)
   AGENTS.md                     Rules for future implementation work
@@ -41,7 +44,7 @@ ApprovalDiff/
 
 ## Rules for later phases
 
-- Phase 3 provides `approvaldiff/planner.py`, `fixtures/challenge.json`, and `tests/oracle.py`. Phase 4 extends the planner with set-preserving pruning and compares it with the independent oracle. Keep the exhaustive implementation as an easy-to-review small-input baseline.
+- Phases 3-4 provide `approvaldiff/planner.py`, the challenge and history-trap fixtures, and `tests/oracle.py`. Exact search retains incomparable held sets at each active state. Keep `solve` as the exhaustive small-input baseline and `solve_exact` as the default search; both use the same complete input contract.
 - Phase 5 adds `approvaldiff/workflow.py` and workflow integration tests. Phase 6 adds `approvaldiff/renewals.py`, `fixtures/renewals/`, and `fixtures/expected/renewals/`.
 - Add container, CI, and infrastructure files at their planned phase. Keep infrastructure definitions in `infra/` and CI workflows in `.github/workflows/` when needed.
 - Runtime code must never import the expected fixtures or use them to calculate an observed result. Input fixtures are read-only during demonstrations and scans.

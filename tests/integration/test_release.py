@@ -153,7 +153,8 @@ def test_positive_hold_optimum_is_recommended_but_still_blocks(replay_run):
     assert assessment.chosen_route is not None
     assert assessment.recommended_route.order == ("A", "B")
     assert assessment.recommended_route.held_ids == ("approval-B-24",)
-    assert assessment.optimization.orders_evaluated == 2
+    assert assessment.optimization.method == "exact"
+    assert assessment.optimization.stats.states_processed == 4
     report = build_report(replay_run, verified, assessment)
     assert report["order_source"] == "optimal_recommendation"
     assert report["optimization"]["minimum_hold_count"] == 1

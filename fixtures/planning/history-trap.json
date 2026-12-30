@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "table_id": "four-component-history-trap-v1",
+  "components": ["A", "B", "C", "D"],
+  "request_ids": ["P", "Q", "X", "Y", "Z"],
+  "states": [
+    {"active": [], "unsafe_ids": []},
+    {"active": ["A"], "unsafe_ids": ["P"]},
+    {"active": ["B"], "unsafe_ids": ["Q"]},
+    {"active": ["C"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["A", "B"], "unsafe_ids": []},
+    {"active": ["A", "C"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["A", "D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["B", "C"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["B", "D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["C", "D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["A", "B", "C"], "unsafe_ids": ["Q"]},
+    {"active": ["A", "B", "D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["A", "C", "D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["B", "C", "D"], "unsafe_ids": ["X", "Y", "Z"]},
+    {"active": ["A", "B", "C", "D"], "unsafe_ids": []}
+  ]
+}

@@ -1,4 +1,4 @@
-"""Exhaustive rollout scoring over complete, domain-independent unsafe-ID tables."""
+"""Exact set-preserving search and an exhaustive reference for rollout tables."""
 
 from dataclasses import dataclass
 from itertools import combinations, permutations
@@ -9,6 +9,9 @@ from .models import require_positive_int, require_text
 
 MAX_STATES = 4096
 DEFAULT_MAX_ORDERS = 40_320
+DEFAULT_MAX_TRANSITIONS = 1_000_000
+DEFAULT_MAX_LABELS = 100_000
+DEFAULT_MAX_COMPARISONS = 5_000_000
 
 
 def _ids(values: tuple[str, ...], name: str) -> tuple[str, ...]:
@@ -97,12 +100,36 @@ class ScoredOrder:
 
 
 @dataclass(frozen=True)
+class SearchStats:
+    state_count: int
+    graph_edges: int
+    states_reached: int = 1
+    states_processed: int = 0
+    state_transitions: int = 0
+    extensions: int = 0
+    subset_comparisons: int = 0
+    discarded_labels: int = 0
+    removed_supersets: int = 0
+    retained_labels: int = 1
+    max_retained_labels: int = 1
+    max_labels_per_state: int = 1
+
+
+class SearchLimit(ValueError):
+    def __init__(self, reason: str, stats: SearchStats):
+        self.stats = stats
+        super().__init__(f"Exact search incomplete: {reason}")
+
+
+@dataclass(frozen=True)
 class Solution:
     best: ScoredOrder
     greedy: ScoredOrder
     orders_evaluated: int
     total_orders: int
     scores: tuple[ScoredOrder, ...] = ()
+    method: str = "exhaustive"
+    stats: SearchStats | None = None
 
 
 def _prepare(unsafe: UnsafeTable, direction: str) -> dict[tuple[str, ...], frozenset[str]]:
@@ -183,3 +210,108 @@ def solve(unsafe: UnsafeTable, *, direction: str = "forward",
     if checked != best or evaluated != total:
         raise ValueError("Exhaustive search verification failed")
     return Solution(checked, _greedy(unsafe.components, states, direction), evaluated, total, tuple(retained))
+
+
+@dataclass(frozen=True)
+class _Label:
+    held: frozenset[str]
+    order: tuple[str, ...]
+
+
+def solve_exact(unsafe: UnsafeTable, *, direction: str = "forward",
+                max_transitions: int = DEFAULT_MAX_TRANSITIONS, max_labels: int = DEFAULT_MAX_LABELS,
+                max_comparisons: int = DEFAULT_MAX_COMPARISONS,
+                max_orders: int = DEFAULT_MAX_ORDERS, retain_scores: bool = False) -> Solution:
+    states = _prepare(unsafe, direction)
+    for name, value in (("max_transitions", max_transitions), ("max_labels", max_labels),
+                        ("max_comparisons", max_comparisons), ("max_orders", max_orders)):
+        require_positive_int(value, name)
+    if type(retain_scores) is not bool:
+        raise ValueError("retain_scores must be a boolean")
+    total_orders = factorial(len(unsafe.components))
+    if retain_scores and total_orders > max_orders:
+        raise ValueError(f"Exhaustive audit limit exceeded: {total_orders} orders required, "
+                         f"limit {max_orders}")
+    all_components = frozenset(unsafe.components)
+    start, finish = ((frozenset(), all_components) if direction == "forward"
+                     else (all_components, frozenset()))
+    unsafe_by_state = {frozenset(key): ids for key, ids in states.items()}
+    frontiers = {start: [_Label(frozenset(), ())]}
+    graph_edges = len(unsafe.components) * (1 << (len(unsafe.components) - 1))
+    counters = {"state_count": len(states), "graph_edges": graph_edges,
+                "states_reached": 1, "states_processed": 0, "state_transitions": 0,
+                "extensions": 0, "subset_comparisons": 0, "discarded_labels": 0,
+                "removed_supersets": 0, "retained_labels": 1, "max_retained_labels": 1,
+                "max_labels_per_state": 1}
+
+    def stop(reason: str) -> None:
+        raise SearchLimit(reason, SearchStats(**counters))
+
+    def subset(left: frozenset[str], right: frozenset[str]) -> bool:
+        if counters["subset_comparisons"] >= max_comparisons:
+            stop(f"subset comparison limit {max_comparisons} reached")
+        counters["subset_comparisons"] += 1
+        return left <= right
+
+    # Each layer finishes before the next: no late path can reach an already processed state.
+    for depth in range(len(unsafe.components) + 1):
+        active_size = depth if direction == "forward" else len(unsafe.components) - depth
+        for state in unsafe.states:
+            if len(state.active) != active_size:
+                continue
+            active = frozenset(state.active)
+            labels = frontiers[active]
+            counters["states_processed"] += 1
+            available = all_components - active if direction == "forward" else active
+            for component in sorted(available):
+                counters["state_transitions"] += 1
+                destination = active | {component} if direction == "forward" else active - {component}
+                bucket = frontiers.get(destination, [])
+                for label in labels:
+                    if counters["extensions"] >= max_transitions:
+                        stop(f"label extension limit {max_transitions} reached")
+                    counters["extensions"] += 1
+                    held = label.held | unsafe_by_state[destination]
+                    # Equal sets keep the first representative. Incomparable sets both survive.
+                    if any(subset(existing.held, held) for existing in bucket):
+                        counters["discarded_labels"] += 1
+                        continue
+                    survivors = [existing for existing in bucket if not subset(held, existing.held)]
+                    removed = len(bucket) - len(survivors)
+                    retained = counters["retained_labels"] + 1 - removed
+                    if retained > max_labels:
+                        stop(f"retained label limit {max_labels} reached")
+                    survivors.append(_Label(held, label.order + (component,)))
+                    if destination not in frontiers:
+                        counters["states_reached"] += 1
+                    bucket = survivors
+                    frontiers[destination] = bucket
+                    counters["removed_supersets"] += removed
+                    counters["retained_labels"] = retained
+                    counters["max_retained_labels"] = max(counters["max_retained_labels"], retained)
+                    counters["max_labels_per_state"] = max(counters["max_labels_per_state"], len(bucket))
+    best = min(frontiers[finish], key=lambda label: (len(label.held), label.order))
+    checked = score(best.order, unsafe, direction=direction)
+    if frozenset(checked.held_ids) != best.held:
+        raise ValueError("Exact search trace verification failed")
+    # Listing all orders is an explicit, separately bounded exhaustive audit.
+    audit = (solve(unsafe, direction=direction, max_orders=max_orders, retain_scores=True)
+             if retain_scores else None)
+    if audit is not None and audit.best.hold_count != checked.hold_count:
+        raise ValueError("Exact and exhaustive search disagree")
+    return Solution(checked, _greedy(unsafe.components, states, direction),
+                    audit.orders_evaluated if audit else 0, total_orders,
+                    audit.scores if audit else (), "exact", SearchStats(**counters))
+
+
+def search(unsafe: UnsafeTable, *, method: str = "exact", direction: str = "forward",
+           max_orders: int = DEFAULT_MAX_ORDERS, retain_scores: bool = False,
+           max_transitions: int = DEFAULT_MAX_TRANSITIONS, max_labels: int = DEFAULT_MAX_LABELS,
+           max_comparisons: int = DEFAULT_MAX_COMPARISONS) -> Solution:
+    if method == "exhaustive":
+        return solve(unsafe, direction=direction, max_orders=max_orders, retain_scores=retain_scores)
+    if method != "exact":
+        raise ValueError("Solver must be exact or exhaustive")
+    return solve_exact(unsafe, direction=direction, max_orders=max_orders, retain_scores=retain_scores,
+                       max_transitions=max_transitions, max_labels=max_labels,
+                       max_comparisons=max_comparisons)

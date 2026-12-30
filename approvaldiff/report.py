@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 
 from .checker import compare
 from .models import Decision, Proposal
-from .planner import ScoredOrder, Solution, UnsafeTable, score
+from .planner import ScoredOrder, SearchStats, Solution, UnsafeTable, score
 from .release import Assessment
 from .replay import ReplayKey, ReplayRow, ReplayRun, VerifiedScan, classify
 
@@ -90,6 +90,7 @@ def build_report(run: ReplayRun, scan_result: VerifiedScan, assessment: Assessme
             "chosen_route": _route_data(assessment.chosen_route),
             "recommended_route": _route_data(assessment.recommended_route),
             "optimization": solution_data(assessment.optimization),
+            "search_failure": search_failure_data(assessment.search_failure),
             "gate": {"decision": assessment.decision, "reason": assessment.reason,
                      "exit_code": assessment.exit_code, "scope": "offline_preflight",
                      "operator_requirements": OPERATOR_REQUIREMENTS},
@@ -103,10 +104,16 @@ def _score_data(route: ScoredOrder) -> dict:
 def solution_data(solution: Solution | None) -> dict | None:
     if solution is None:
         return None
-    return {"method": "exhaustive", "complete": True, "optimal": True,
+    return {"method": solution.method, "complete": True, "optimal": True,
             "orders_evaluated": solution.orders_evaluated, "total_orders": solution.total_orders,
             "minimum_hold_count": solution.best.hold_count, "greedy_route": _score_data(solution.greedy),
-            "holds_saved_vs_greedy": solution.greedy.hold_count - solution.best.hold_count}
+            "holds_saved_vs_greedy": solution.greedy.hold_count - solution.best.hold_count,
+            "search_stats": asdict(solution.stats) if solution.stats is not None else None}
+
+
+def search_failure_data(stats: SearchStats | None) -> dict | None:
+    return {"method": "exact", "complete": False, "optimal": False,
+            "search_stats": asdict(stats)} if stats is not None else None
 
 
 def build_plan_report(table_id: str, table: UnsafeTable, solution: Solution, *, run_id: str,
@@ -135,12 +142,14 @@ def build_plan_report(table_id: str, table: UnsafeTable, solution: Solution, *, 
 
 
 def plan_error_report(*, run_id: str, reason: str, requested_order: tuple[str, ...] | None,
-                      direction: str, endpoint_findings: tuple = ()) -> dict:
+                      direction: str, endpoint_findings: tuple = (),
+                      search_stats: SearchStats | None = None) -> dict:
     code = 1 if endpoint_findings else 2
     return {"schema_version": 1, "kind": "planning_table_error", "run_id": run_id,
             "evidence_source": "standalone_unsafe_table", "release_evidence_verified": False,
             "direction": direction, "requested_order": requested_order,
             "chosen_route": None, "recommended_route": None, "optimization": None,
+            "search_failure": search_failure_data(search_stats),
             "endpoint_findings": [asdict(state) for state in endpoint_findings],
             "gate": {"decision": "block" if code == 1 else "error", "exit_code": code,
                      "reason": reason, "scope": "standalone_unsafe_table"}}

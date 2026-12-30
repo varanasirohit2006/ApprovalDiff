@@ -10,13 +10,31 @@ from .demo import build_demo, print_demo
 from .fixtures import (DEFAULT_SHIPPING_DIRECTORY, load_carrier, load_catalog,
                        load_plan_input, load_snapshot)
 from .models import Adapter
-from .planner import DEFAULT_MAX_ORDERS, UnsafeEndpoints, solve
+from .planner import (DEFAULT_MAX_COMPARISONS, DEFAULT_MAX_LABELS, DEFAULT_MAX_ORDERS,
+                      DEFAULT_MAX_TRANSITIONS, SearchLimit, UnsafeEndpoints, search)
 from .release import assess, validate_order
 from .replay import ReplayRun, scan
 from .report import (build_plan_report, build_report, error_report, plan_error_report, write_report)
 
 
 DEFAULT_REPORT_DIRECTORY = Path(__file__).resolve().parent.parent / "reports"
+
+
+def _search_options(args) -> dict:
+    return {"max_orders": args.max_orders, "max_transitions": args.max_transitions,
+            "max_labels": args.max_labels, "max_comparisons": args.max_comparisons}
+
+
+def _add_search_options(parser) -> None:
+    parser.add_argument("--solver", choices=("exact", "exhaustive"), default="exact")
+    parser.add_argument("--max-orders", type=int, default=DEFAULT_MAX_ORDERS,
+                        help="Order budget for exhaustive search or --all-orders audit")
+    parser.add_argument("--max-transitions", type=int, default=DEFAULT_MAX_TRANSITIONS,
+                        help="Maximum label extensions in exact search")
+    parser.add_argument("--max-labels", type=int, default=DEFAULT_MAX_LABELS,
+                        help="Maximum total retained labels in exact search")
+    parser.add_argument("--max-comparisons", type=int, default=DEFAULT_MAX_COMPARISONS,
+                        help="Maximum subset comparisons in exact search")
 
 
 def _protected_output(output: Path, *, input_directory: Path | None = None,
@@ -47,7 +65,8 @@ def _load_run(args) -> ReplayRun:
 def _print_scan(report: dict, gated: bool, output: Path | None) -> None:
     coverage = report["coverage"]
     print(f"ApprovalDiff scan {report['run_id']} (candidate: {report['candidate']})")
-    print(f"Coverage: {coverage['received']}/{coverage['expected']} results; complete: {coverage['complete']}")
+    print(f"Coverage: {coverage['received']}/{coverage['expected']} results; "
+          f"complete: {coverage['complete']}")
     if report["summary"] is not None:
         summary = report["summary"]
         print(f"Changed calls: {summary['changed_tool_calls']}/{summary['requests']}; "
@@ -77,7 +96,8 @@ def _scan_command(args) -> int:
         if args.order is not None:
             validate_order(args.order, run.components)
         verified = scan(run)
-        assessment = assess(verified, args.order, direction=args.direction, max_orders=args.max_orders)
+        assessment = assess(verified, args.order, direction=args.direction, solver=args.solver,
+                            **_search_options(args))
         report = build_report(run, verified, assessment, requested_order=args.order, direction=args.direction)
     except (OSError, ValueError) as failure:
         report = error_report(run_id=args.run_id, candidate=args.candidate, reason=str(failure),
@@ -100,11 +120,18 @@ def _scan_command(args) -> int:
 
 
 def _print_plan(report: dict, output: Path | None, gated: bool) -> None:
-    print(f"ApprovalDiff exhaustive planner {report['run_id']}")
+    print(f"ApprovalDiff rollout planner {report['run_id']}")
     optimization = report.get("optimization")
     if optimization is not None:
-        print(f"Scored {optimization['orders_evaluated']}/{optimization['total_orders']} orders; "
-              f"minimum holds: {optimization['minimum_hold_count']}")
+        print(f"Solver: {optimization['method']}; minimum holds: {optimization['minimum_hold_count']}")
+        if optimization["orders_evaluated"]:
+            print(f"Scored {optimization['orders_evaluated']}/{optimization['total_orders']} orders")
+        stats = optimization.get("search_stats")
+        if stats is not None:
+            print(f"Exact search: {stats['states_processed']} states, "
+                  f"{stats['extensions']} label extensions, "
+                  f"{stats['subset_comparisons']} subset comparisons; "
+                  f"max labels per state: {stats['max_labels_per_state']}")
         for route in report["all_order_scores"]:
             print(f"  {','.join(route['order'])}: {route['hold_count']} holds "
                   f"({', '.join(route['held_ids']) or 'none'})")
@@ -130,9 +157,12 @@ def _plan_command(args) -> int:
         table_id, table = load_plan_input(args.input)
         if args.order is not None:
             validate_order(args.order, table.components)
-        solution = solve(table, direction=args.direction, max_orders=args.max_orders,
-                         retain_scores=args.all_orders)
+        solution = search(table, method=args.solver, direction=args.direction, retain_scores=args.all_orders,
+                          **_search_options(args))
         report = build_plan_report(table_id, table, solution, run_id=args.run_id, requested_order=args.order)
+    except SearchLimit as failure:
+        report = plan_error_report(run_id=args.run_id, reason=str(failure), requested_order=args.order,
+                                   direction=args.direction, search_stats=failure.stats)
     except UnsafeEndpoints as failure:
         report = plan_error_report(run_id=args.run_id, reason=str(failure), requested_order=args.order,
                                    direction=args.direction, endpoint_findings=failure.endpoints)
@@ -170,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--order", type=_order, help="Each component exactly once, for example A,B or B,A,C")
     replay.add_argument("--direction", choices=("forward", "rollback"), default="forward")
     replay.add_argument("--max-replays", type=int, default=10_000)
-    replay.add_argument("--max-orders", type=int, default=DEFAULT_MAX_ORDERS)
+    _add_search_options(replay)
     replay.add_argument("--run-id", default=str(uuid4()))
     replay.add_argument("--output", type=Path, help="Report path; defaults to a unique file under reports/")
     replay.add_argument("--json", action="store_true", help="Print the full JSON report")
@@ -180,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--order", type=_order,
                       help="Evaluate this order while retaining the optimum separately")
     plan.add_argument("--direction", choices=("forward", "rollback"), default="forward")
-    plan.add_argument("--max-orders", type=int, default=DEFAULT_MAX_ORDERS)
+    _add_search_options(plan)
     plan.add_argument("--all-orders", action="store_true", help="Retain and display every scored order")
     plan.add_argument("--run-id", default=str(uuid4()))
     plan.add_argument("--output", type=Path, help="Report path; defaults to a unique file under reports/")

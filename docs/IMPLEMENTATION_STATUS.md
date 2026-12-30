@@ -105,8 +105,35 @@ Verified on Windows with Python 3.12.16 and the unchanged pinned test dependenci
 
 Generated local evidence: `reports/phase3-challenge.json` contains all six scores, the optimum, greedy baseline, and blocked decision; `reports/phase3-carrier-selected.json` retains the blocked B,C,A route beside the zero-hold A,B,C recommendation. These reports are ignored by Git.
 
+## Completed Phase 4
+
+- [x] Add exact layer-by-layer search keyed by immutable active-component sets, retaining incomparable held-ID sets and deterministic representatives.
+- [x] Apply subset dominance only at the same active state; remove strict supersets and retain one representative for equal sets.
+- [x] Recompute the winning trace against the original complete table and preserve the exhaustive and independent recursive references.
+- [x] Commit the four-component history-trap input and its independent expected results.
+- [x] Add counters for graph states and edges, label extensions, subset comparisons, pruning, and retained sets.
+- [x] Enforce label, extension and comparison limits during search; a stopped run returns diagnostics and no optimal route.
+- [x] Make exact search the default for plan and scan, retain `--solver exhaustive`, and keep `--all-orders` as a bounded exhaustive audit.
+- [x] Add 200 reproducible tables (seed 40817), 40 each for k=2 through 6, covering 1-20 requests and sparse, dense and highly overlapping exposure patterns.
+- [x] Add reproducible local timing and peak Python-allocation measurements with raw samples and explicit limits.
+
+## Phase 4 validation
+
+Verified on Windows with Python 3.12.16 and pytest 9.2.0:
+
+```text
+.\.venv\Scripts\python.exe -m pytest -q
+497 passed in 33.32s
+```
+
+- All 200 seeded tables agree with exhaustive search and the independent recursive oracle. Shuffled inputs retain deterministic results.
+- The history trap, forward and rollback routes, subset pruning, equal-set ties and mid-search limits pass. Incomplete searches publish diagnostics without an optimum or release route.
+- Local measurements cover 40 cases each for 2-6 components. Exact-search times range from 0.768 to 137.987 ms across those inputs; the favorable clean 12-component probe completes in 2.666 seconds with 8,321,728 peak traced Python bytes. These are local samples, not general capacity guarantees.
+- The measurement command, raw-sample format, input families and configured stopping limits are documented in `PHASE4_EVALUATION.md`. Generated evidence is saved under `reports/phase4-evaluation.json`.
+- CLI checks retain the selected-order verdict independently of the recommendation; all earlier regression tests pass. Documentation links resolve, `git diff --check` passes, and the four supplied documents remain unchanged.
+
 ## Next phase
 
-Phase 4: add exact search over active-component sets while retaining incomparable held-request sets and pruning supersets. Preserve the independent exhaustive oracle, check the four-component history trap, run the plan's 200 seeded comparisons for k=2 through 6, and record search work and limits.
+Phase 5: introduce a real LangGraph approval pause after deterministic lookup and proposal creation, keep checkpoint fields compatible, and compare isolated resumed workflow results with the pure simulator's full replay matrix. Model-assisted proposals remain optional.
 
-The `demo` command remains a demonstration. `plan --gate` blocks standalone table results; `scan --gate` supplies an offline preflight backed by replay evidence. Search pruning, a real workflow engine, cloud integration, and benchmarks have not been implemented.
+The `demo` command remains a demonstration. `plan --gate` blocks standalone table results; `scan --gate` supplies an offline preflight backed by replay evidence. A real workflow engine, cloud integration, and the broader Phase 8 benchmarks have not been implemented.

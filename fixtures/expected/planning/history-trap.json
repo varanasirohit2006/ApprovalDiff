@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "table_id": "four-component-history-trap-v1",
+  "scores": [
+    {"order": ["A", "B", "C", "D"], "held_ids": ["P", "Q"], "hold_count": 2},
+    {"order": ["B", "A", "C", "D"], "held_ids": ["Q"], "hold_count": 1}
+  ],
+  "best": {"order": ["B", "A", "C", "D"], "held_ids": ["Q"], "hold_count": 1}
+}

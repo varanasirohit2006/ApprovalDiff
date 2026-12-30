@@ -20,3 +20,5 @@ Example preflight commands:
 The first and third commands pass this synthetic preflight. The second blocks with `approval-B-24` and `approval-S-06`, while preserving A,B as a safer forward order. Worker barriers and live version verification remain operator responsibilities.
 
 Phase 3 adds an exhaustive minimum-hold recommendation to scan reports. The selected order's verdict remains independent of that recommendation. When every order needs holds, the report keeps the best route and its IDs but still blocks automatic promotion. If search cannot complete within `--max-orders`, the report returns error 2 without any route. A standalone `plan --input` result is a solver demonstration without verified replay evidence and cannot authorize release.
+
+Phase 4 defaults to exact search with held-set pruning. Use `--max-transitions`, `--max-labels`, and `--max-comparisons` to bound label extensions, retained histories, and subset checks. A stopped search records incomplete diagnostics and returns error 2 without a route, even if a promising candidate was found. `--max-orders` applies to `--solver exhaustive` and `--all-orders`; it is not a bound on exact graph search.

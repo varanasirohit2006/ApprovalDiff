@@ -34,7 +34,7 @@ def test_zero_hold_puzzle_still_cannot_authorize_a_release(challenge):
     assert "no verified replay evidence" in report["gate"]["reason"]
 
 
-def test_scan_reports_exhaustive_result_but_keeps_selected_order_blocked(replay_run, carriers):
+def test_scan_reports_exact_result_but_keeps_selected_order_blocked(replay_run, carriers):
     run = replace(replay_run, carriers=carriers)
     verified = scan(run)
     assessment = assess(verified, ("B", "C", "A"))
@@ -43,7 +43,10 @@ def test_scan_reports_exhaustive_result_but_keeps_selected_order_blocked(replay_
     assert report["chosen_route"]["hold_count"] == 3
     assert report["recommended_route"]["hold_count"] == 0
     assert report["recommended_route"]["order"] == ("A", "B", "C")
-    assert report["optimization"]["orders_evaluated"] == report["optimization"]["total_orders"] == 6
+    assert report["optimization"]["method"] == "exact"
+    assert report["optimization"]["orders_evaluated"] == 0
+    assert report["optimization"]["total_orders"] == 6
+    assert report["optimization"]["search_stats"]["states_processed"] == 8
     assert report["optimization"]["minimum_hold_count"] == 0
     assert all("findings" in step for step in report["chosen_route"]["steps"])
 
@@ -55,7 +58,7 @@ def test_incomplete_evidence_never_reaches_planner(replay_run, monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("Incomplete evidence reached planner")
 
-    monkeypatch.setattr("approvaldiff.release.solve", forbidden)
+    monkeypatch.setattr("approvaldiff.release.search", forbidden)
     assessment = assess(verified)
     assert assessment.exit_code == 2
     assert assessment.chosen_route is assessment.recommended_route is assessment.optimization is None
@@ -63,7 +66,7 @@ def test_incomplete_evidence_never_reaches_planner(replay_run, monkeypatch):
 
 def test_search_limit_in_verified_scan_returns_no_partial_recommendation(replay_run):
     verified = scan(replay_run)
-    assessment = assess(verified, max_orders=1)
+    assessment = assess(verified, max_orders=1, solver="exhaustive")
     report = build_report(replay_run, verified, assessment)
     assert report["coverage"]["complete"] is True
     assert report["gate"]["exit_code"] == 2

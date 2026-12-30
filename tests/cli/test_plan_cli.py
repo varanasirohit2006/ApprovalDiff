@@ -70,7 +70,7 @@ def test_rollback_table_command_uses_component_removal_order():
     (("--max-orders", "0"), "positive integer"),
 ])
 def test_invalid_planning_request_returns_error_and_no_optimum(extra, reason):
-    completed = run_plan("--input", "fixtures/challenge.json", "--json", *extra)
+    completed = run_plan("--input", "fixtures/challenge.json", "--json", "--solver", "exhaustive", *extra)
     assert completed.returncode == 2
     assert "Traceback" not in completed.stderr
     report = json.loads(completed.stdout)
@@ -162,7 +162,7 @@ def test_plan_report_write_failure_returns_error(tmp_path):
 
 def test_scan_search_limit_blocks_without_partial_optimum():
     completed = subprocess.run([sys.executable, "-m", "approvaldiff", "scan", "--candidate", "fixed",
-                                "--max-orders", "1", "--json", "--gate"],
+                                "--max-orders", "1", "--solver", "exhaustive", "--json", "--gate"],
                                cwd=ROOT, capture_output=True, text=True, timeout=15)
     assert completed.returncode == 2
     report = json.loads(completed.stdout)

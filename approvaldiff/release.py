@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from .planner import DEFAULT_MAX_ORDERS, Solution, UnsafeState, UnsafeTable, solve
+from .planner import (DEFAULT_MAX_COMPARISONS, DEFAULT_MAX_LABELS, DEFAULT_MAX_ORDERS,
+                      DEFAULT_MAX_TRANSITIONS, SearchLimit, SearchStats, Solution,
+                      UnsafeState, UnsafeTable, search)
 from .replay import Finding, VerifiedScan
 
 
@@ -34,6 +36,7 @@ class Assessment:
     chosen_route: Route | None = None
     recommended_route: Route | None = None
     optimization: Solution | None = None
+    search_failure: SearchStats | None = None
 
     @property
     def exit_code(self) -> int:
@@ -65,7 +68,9 @@ def _route(scan_result: VerifiedScan, order: tuple[str, ...], direction: str) ->
 
 
 def assess(scan_result: VerifiedScan, order: tuple[str, ...] | None = None, *,
-           direction: str = "forward", max_orders: int = DEFAULT_MAX_ORDERS) -> Assessment:
+           direction: str = "forward", max_orders: int = DEFAULT_MAX_ORDERS, solver: str = "exact",
+           max_transitions: int = DEFAULT_MAX_TRANSITIONS, max_labels: int = DEFAULT_MAX_LABELS,
+           max_comparisons: int = DEFAULT_MAX_COMPARISONS) -> Assessment:
     if direction not in ("forward", "rollback"):
         raise ValueError("Direction must be forward or rollback")
     if order is not None:
@@ -79,7 +84,11 @@ def assess(scan_result: VerifiedScan, order: tuple[str, ...] | None = None, *,
                             tuple(sorted({row.proposal.approval_id for row in scan_result.rows})),
                             tuple(UnsafeState(state.version_set, state.unsafe_ids)
                                   for state in scan_result.states))
-        optimization = solve(table, direction=direction, max_orders=max_orders)
+        optimization = search(table, method=solver, direction=direction, max_orders=max_orders,
+                              max_transitions=max_transitions, max_labels=max_labels,
+                              max_comparisons=max_comparisons)
+    except SearchLimit as failure:
+        return Assessment("error", f"Planning did not complete: {failure}", search_failure=failure.stats)
     except ValueError as failure:
         return Assessment("error", f"Planning did not complete: {failure}")
     recommendation = _route(scan_result, optimization.best.order, direction)
